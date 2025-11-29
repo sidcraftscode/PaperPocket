@@ -1,8 +1,7 @@
 # PaperPocket
 
-<!-- PLACEHOLDER: Add PaperPocket icon here -->
 <p align="center">
-  <img src="paperpocket-images/icon-placeholder.png" alt="PaperPocket Logo" width="120" height="120">
+  <img src="paperpocket-images/appicon1024.png" alt="PaperPocket Logo" width="120" height="120">
 </p>
 
 <p align="center">
