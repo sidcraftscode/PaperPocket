@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "PaperPocket",
+    "slug": "paperpocket",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.paperpocket.app",
+      "deploymentTarget": "16.0"
+    },
+    "android": {
+      "package": "com.paperpocket.app",
+      "minSdkVersion": 24
+    },
+    "plugins": [
+      "expo-font"
+    ]
+  }
+}
+
