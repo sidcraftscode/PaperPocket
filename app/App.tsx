@@ -1,15 +1,15 @@
 import { Inter_400Regular, Inter_500Medium, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import Navigation from './src/navigation';
 import { colors } from './src/theme';
 
 export default function App() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode - dark mode disabled
+  const isDark = false;
 
   const [fontsLoaded] = useFonts({
     Inter_400Regular,

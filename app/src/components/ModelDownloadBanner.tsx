@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,8 +12,8 @@ import { colors, spacing, borderRadius, typography, shadows } from '../theme';
 import { useCactusAI } from '../hooks/useCactusAI';
 
 export default function ModelDownloadBanner() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   const {
     isDownloaded,

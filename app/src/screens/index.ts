@@ -5,4 +5,6 @@ export { default as SettingsScreen } from './SettingsScreen';
 export { default as PaperDetailsScreen } from './PaperDetailsScreen';
 export { default as AIChatScreen } from './AIChatScreen';
 export { default as AddInterestScreen } from './AddInterestScreen';
+export { default as NotebooksScreen } from './NotebooksScreen';
+export { default as NotebookDetailScreen } from './NotebookDetailScreen';
 

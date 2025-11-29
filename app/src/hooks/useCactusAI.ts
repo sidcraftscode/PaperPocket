@@ -3,10 +3,10 @@ import { useCactusLM, type Message, type CactusModel } from 'cactus-react-native
 import type { Paper, ChatMessage } from '../types';
 import * as storage from '../services/storage';
 
-// Model selection: qwen3-0.6 is the default lightweight model suitable for mobile
+// Model selection: lfm2-1.2b is the default lightweight model suitable for mobile
 // It supports text completion and is optimized for on-device inference
-const DEFAULT_MODEL = 'qwen3-0.6';
-const DEFAULT_CONTEXT_SIZE = 4096;
+const DEFAULT_MODEL = 'lfm2-1.2b';
+const DEFAULT_CONTEXT_SIZE = 32768; // 32k tokens for research tasks
 
 /**
  * Main hook for Cactus AI integration

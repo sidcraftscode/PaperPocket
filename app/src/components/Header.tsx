@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -33,8 +32,8 @@ export default function Header({
   onRightPress,
   transparent = false,
 }: HeaderProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 

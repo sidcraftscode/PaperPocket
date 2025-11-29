@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system';
-import type { Paper, UserInterest, ChatSession, PaperNote } from '../types';
+import type { Paper, UserInterest, ChatSession, PaperNote, Notebook, NotebookChatSession } from '../types';
 
 const DATA_DIR = `${FileSystem.documentDirectory}paperpocket/`;
 const PAPERS_FILE = `${DATA_DIR}papers.json`;
@@ -8,6 +8,8 @@ const INTERESTS_FILE = `${DATA_DIR}interests.json`;
 const CHAT_SESSIONS_FILE = `${DATA_DIR}chat_sessions.json`;
 const NOTES_FILE = `${DATA_DIR}notes.json`;
 const EMBEDDINGS_FILE = `${DATA_DIR}embeddings.json`;
+const NOTEBOOKS_FILE = `${DATA_DIR}notebooks.json`;
+const NOTEBOOK_CHATS_FILE = `${DATA_DIR}notebook_chats.json`;
 
 interface EmbeddingData {
   paperId: string;
@@ -244,6 +246,38 @@ export async function storePaperEmbedding(
 export async function getPaperEmbedding(paperId: string): Promise<number[] | null> {
   const embeddings = await getEmbeddings();
   return embeddings[paperId]?.embedding || null;
+}
+
+// ==================== Notebooks ====================
+
+/**
+ * Get all notebooks
+ */
+export async function getNotebooks(): Promise<Notebook[]> {
+  return readJsonFile<Notebook[]>(NOTEBOOKS_FILE, []);
+}
+
+/**
+ * Save notebooks
+ */
+export async function saveNotebooks(notebooks: Notebook[]): Promise<void> {
+  await writeJsonFile(NOTEBOOKS_FILE, notebooks);
+}
+
+/**
+ * Get notebook chat sessions
+ */
+export async function getNotebookChatSessions(): Promise<Record<string, NotebookChatSession>> {
+  return readJsonFile<Record<string, NotebookChatSession>>(NOTEBOOK_CHATS_FILE, {});
+}
+
+/**
+ * Save notebook chat sessions
+ */
+export async function saveNotebookChatSessions(
+  sessions: Record<string, NotebookChatSession>
+): Promise<void> {
+  await writeJsonFile(NOTEBOOK_CHATS_FILE, sessions);
 }
 
 /**

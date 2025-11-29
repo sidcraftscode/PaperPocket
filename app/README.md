@@ -22,7 +22,7 @@ A React Native mobile app combining **arXiv Sanity** paper discovery with **Note
 - Get instant summaries and explanations
 - Ask questions about methodology, results, implications
 - Streaming responses for real-time feedback
-- Uses **Qwen 0.6B** model (~600MB) optimized for mobile
+- Uses **lfm2-1.2b** model optimized for mobile
 
 ### 📚 Personal Library
 - Save papers to your library
@@ -127,10 +127,10 @@ app/
 PaperPocket uses the official `cactus-react-native` library with the `useCactusLM` hook:
 
 ### Model Selection
-- **Default Model**: `qwen3-0.6` (~600MB)
+- **Default Model**: `lfm2-1.2b`
 - Lightweight and optimized for mobile devices
 - Supports text completion with streaming
-- Context size: 4096 tokens
+- Context size: 32768 tokens
 
 ### Key Features
 
@@ -139,8 +139,8 @@ import { useCactusLM } from 'cactus-react-native';
 
 // Initialize the hook
 const cactusLM = useCactusLM({
-  model: 'qwen3-0.6',
-  contextSize: 4096,
+  model: 'lfm2-1.2b',
+  contextSize: 32768,
 });
 
 // Download model (one-time)

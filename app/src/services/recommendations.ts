@@ -258,3 +258,58 @@ export function getDiverseRecommendations(
   return result;
 }
 
+/**
+ * Find papers similar to a given paper using TF-IDF similarity
+ * (arXiv Sanity / Karpathy style)
+ */
+export function findSimilarPapers(
+  targetPaper: Paper,
+  candidatePapers: Paper[],
+  maxResults: number = 5
+): Paper[] {
+  // Filter out the target paper itself
+  const candidates = candidatePapers.filter(p => p.id !== targetPaper.id);
+  
+  if (candidates.length === 0) return [];
+  
+  // Build TF vector for target paper (weight title more heavily)
+  const targetText = `${targetPaper.title} ${targetPaper.title} ${targetPaper.title} ${targetPaper.abstract}`;
+  const targetTokens = tokenize(targetText);
+  const targetTF = computeTF(targetTokens);
+  
+  // Score each candidate
+  const scored = candidates.map(paper => {
+    const paperText = `${paper.title} ${paper.title} ${paper.title} ${paper.abstract}`;
+    const paperTokens = tokenize(paperText);
+    const paperTF = computeTF(paperTokens);
+    
+    // Base similarity from TF-IDF cosine
+    let score = cosineSimilarity(targetTF, paperTF);
+    
+    // Category overlap bonus
+    const targetCats = new Set(targetPaper.categories.map(c => c.toLowerCase()));
+    for (const cat of paper.categories) {
+      if (targetCats.has(cat.toLowerCase())) {
+        score += 0.1; // Boost for same category
+      }
+    }
+    
+    // Shared author bonus
+    const targetAuthors = new Set(targetPaper.authors.map(a => a.toLowerCase().split(' ').pop() || ''));
+    for (const author of paper.authors) {
+      const lastName = author.toLowerCase().split(' ').pop() || '';
+      if (targetAuthors.has(lastName)) {
+        score += 0.15; // Boost for same author
+      }
+    }
+    
+    return { paper, score };
+  });
+  
+  // Sort by score descending
+  scored.sort((a, b) => b.score - a.score);
+  
+  // Return top results
+  return scored.slice(0, maxResults).map(s => s.paper);
+}
+

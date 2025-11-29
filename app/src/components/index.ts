@@ -6,4 +6,4 @@ export { default as Header } from './Header';
 export { default as SettingsRow, SettingsSection } from './SettingsRow';
 export { default as ModelDownloadBanner } from './ModelDownloadBanner';
 export { LatexText, latexToUnicode } from './LatexText';
-
+export { MarkdownText } from './MarkdownText';

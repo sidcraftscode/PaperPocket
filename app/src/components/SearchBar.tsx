@@ -3,7 +3,6 @@ import {
   View,
   TextInput,
   StyleSheet,
-  useColorScheme,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,8 +26,8 @@ export default function SearchBar({
   onClear,
   autoFocus = false,
 }: SearchBarProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   return (
     <View style={[styles.container, isDark && styles.containerDark]}>

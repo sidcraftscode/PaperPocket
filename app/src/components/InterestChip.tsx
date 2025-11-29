@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -26,8 +25,8 @@ export default function InterestChip({
   selected = false,
   showRemove = true,
 }: InterestChipProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   const chipContent = (
     <View
@@ -35,6 +34,7 @@ export default function InterestChip({
         styles.container,
         isDark && styles.containerDark,
         selected && styles.containerSelected,
+        !showRemove && styles.containerNoRemove,
       ]}
     >
       <Text
@@ -76,8 +76,8 @@ interface ActionChipProps {
 }
 
 export function ActionChip({ icon, label, onPress }: ActionChipProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   return (
     <TouchableOpacity
@@ -101,10 +101,9 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     height: 36,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
+    paddingHorizontal: spacing.md,
     borderRadius: borderRadius.lg,
     backgroundColor: colors.primaryLight,
   },
@@ -113,6 +112,9 @@ const styles = StyleSheet.create({
   },
   containerSelected: {
     backgroundColor: colors.primary,
+  },
+  containerNoRemove: {
+    // No changes needed - paddingHorizontal already balanced
   },
   text: {
     fontSize: typography.fontSize.sm,

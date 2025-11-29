@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
   Image,
   Linking,
   Share,
@@ -36,8 +35,8 @@ const CATEGORY_IMAGES: Record<string, string> = {
 };
 
 export default function PaperCard({ paper, variant = 'full' }: PaperCardProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { isInLibrary, addToLibrary, removeFromLibrary } = useAppStore();
 

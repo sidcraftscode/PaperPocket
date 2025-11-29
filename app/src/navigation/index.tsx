@@ -1,8 +1,8 @@
 import React from 'react';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useColorScheme, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../theme';
@@ -16,21 +16,11 @@ import SettingsScreen from '../screens/SettingsScreen';
 import PaperDetailsScreen from '../screens/PaperDetailsScreen';
 import AIChatScreen from '../screens/AIChatScreen';
 import AddInterestScreen from '../screens/AddInterestScreen';
+import NotebooksScreen from '../screens/NotebooksScreen';
+import NotebookDetailScreen from '../screens/NotebookDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
-
-const CustomDarkTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: colors.backgroundDark,
-    card: colors.backgroundDark,
-    primary: colors.primary,
-    text: colors.textPrimaryDark,
-    border: colors.dividerDark,
-  },
-};
 
 const CustomLightTheme = {
   ...DefaultTheme,
@@ -45,22 +35,22 @@ const CustomLightTheme = {
 };
 
 function MainTabs() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: isDark ? colors.backgroundDark : colors.backgroundLight,
-          borderTopColor: isDark ? colors.dividerDark : colors.dividerLight,
+          backgroundColor: colors.backgroundLight,
+          borderTopColor: colors.dividerLight,
           paddingBottom: 8,
           paddingTop: 8,
           height: 80,
         },
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: isDark ? colors.textSecondaryDark : colors.textSecondaryLight,
+        tabBarInactiveTintColor: colors.textSecondaryLight,
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '500',
@@ -74,6 +64,9 @@ function MainTabs() {
               break;
             case 'Search':
               iconName = focused ? 'search' : 'search-outline';
+              break;
+            case 'Notebooks':
+              iconName = focused ? 'book' : 'book-outline';
               break;
             case 'Library':
               iconName = focused ? 'library' : 'library-outline';
@@ -91,6 +84,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="Search" component={SearchScreen} />
+      <Tab.Screen name="Notebooks" component={NotebooksScreen} />
       <Tab.Screen name="Library" component={LibraryScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
@@ -98,10 +92,9 @@ function MainTabs() {
 }
 
 export default function Navigation() {
-  const colorScheme = useColorScheme();
-
+  // Force light mode
   return (
-    <NavigationContainer theme={colorScheme === 'dark' ? CustomDarkTheme : CustomLightTheme}>
+    <NavigationContainer theme={CustomLightTheme}>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -130,6 +123,13 @@ export default function Navigation() {
           options={{
             animation: 'slide_from_bottom',
             presentation: 'modal',
+          }}
+        />
+        <Stack.Screen 
+          name="NotebookDetail" 
+          component={NotebookDetailScreen}
+          options={{
+            animation: 'slide_from_right',
           }}
         />
       </Stack.Navigator>

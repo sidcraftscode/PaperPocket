@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -17,8 +16,8 @@ interface AgentActivityCardProps {
 }
 
 export default function AgentActivityCard({ activities, onViewAll }: AgentActivityCardProps) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
 
   const formatTimeAgo = (timestamp: string): string => {
     const diff = Date.now() - new Date(timestamp).getTime();

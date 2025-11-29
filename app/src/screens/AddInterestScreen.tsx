@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  useColorScheme,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -31,8 +30,8 @@ const SUGGESTED_INTERESTS = [
 ];
 
 export default function AddInterestScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 

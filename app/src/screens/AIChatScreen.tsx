@@ -6,7 +6,6 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  useColorScheme,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
@@ -160,8 +159,8 @@ function formatInlineText(text: string, baseStyle: any, isDark: boolean): React.
 }
 
 export default function AIChatScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute<AIChatRouteProp>();

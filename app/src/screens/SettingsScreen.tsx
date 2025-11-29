@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  useColorScheme,
   TouchableOpacity,
   Alert,
   ActivityIndicator,
@@ -12,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, CommonActions } from '@react-navigation/native';
 
 import { colors, spacing, typography, borderRadius } from '../theme';
 import { useAppStore } from '../store/useAppStore';
@@ -22,8 +21,8 @@ import * as storage from '../services/storage';
 import type { CactusModel } from 'cactus-react-native';
 
 export default function SettingsScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 
@@ -114,7 +113,7 @@ export default function SettingsScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* User Profile Section */}
+        {/* User Profile Section - COMMENTED OUT FOR NOW
         <View style={styles.section}>
           <TouchableOpacity 
             style={[styles.profileCard, isDark && styles.profileCardDark]}
@@ -146,6 +145,8 @@ export default function SettingsScreen() {
               color={isDark ? colors.textTertiaryDark : colors.textTertiaryLight}
             />
           </TouchableOpacity>
+        </View>
+        */}
 
           {/* Stats */}
           <View style={[styles.statsContainer, isDark && styles.statsContainerDark]}>
@@ -163,7 +164,6 @@ export default function SettingsScreen() {
               <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Interests</Text>
             </View>
           </View>
-        </View>
 
         {/* AI Model Section */}
         <SettingsSection title="AI Model">
@@ -173,7 +173,7 @@ export default function SettingsScreen() {
                 <Ionicons name="hardware-chip" size={24} color={colors.primary} />
                 <View style={styles.modelText}>
                   <Text style={[styles.modelName, isDark && styles.modelNameDark]}>
-                    On-Device AI (Qwen 0.6B)
+                    On-Device AI ({getModelSizeText()})
                   </Text>
                   <Text style={[styles.modelDesc, isDark && styles.modelDescDark]}>
                     {isDownloaded
@@ -225,8 +225,12 @@ export default function SettingsScreen() {
             label="Offline Papers"
             value={`${libraryPapers.length} cached`}
             onPress={() => {
-              // Navigate to library
-              navigation.getParent()?.navigate('Library');
+              // Navigate to library tab using CommonActions
+              navigation.dispatch(
+                CommonActions.navigate({
+                  name: 'Library',
+                })
+              );
             }}
           />
           <SettingsRow
@@ -256,22 +260,6 @@ export default function SettingsScreen() {
             isSwitch
             switchValue={settings.dailyDigestEnabled}
             onSwitchChange={(value) => updateSettings({ dailyDigestEnabled: value })}
-          />
-        </SettingsSection>
-
-        {/* Appearance Section */}
-        <SettingsSection title="Appearance">
-          <SettingsRow
-            icon="contrast"
-            iconColor={colors.sky}
-            label="Theme"
-            value={settings.theme.charAt(0).toUpperCase() + settings.theme.slice(1)}
-            onPress={() => {
-              const themes: ('light' | 'dark' | 'system')[] = ['light', 'dark', 'system'];
-              const currentIndex = themes.indexOf(settings.theme);
-              const nextTheme = themes[(currentIndex + 1) % themes.length];
-              updateSettings({ theme: nextTheme });
-            }}
           />
         </SettingsSection>
 
@@ -317,7 +305,7 @@ export default function SettingsScreen() {
 
         {/* Version */}
         <Text style={[styles.versionText, isDark && styles.versionTextDark]}>
-          PaperPocket v1.0.0{'\n'}Powered by Cactus AI
+          PaperPocket v1.0.0{'\n'}Powered by Cactus
         </Text>
       </ScrollView>
     </View>

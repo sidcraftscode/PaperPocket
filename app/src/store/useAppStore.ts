@@ -8,10 +8,24 @@ import type {
   AppSettings,
   PaperNote,
   ChatMessage,
+  Notebook,
+  NotebookChatMessage,
+  NotebookChatSession,
+  NotebookChat,
+  NotebookChatSettings,
+  SearchResultPaper,
 } from '../types';
 import * as storage from '../services/storage';
 import * as arxivApi from '../services/arxivApi';
 import { getDiverseRecommendations } from '../services/recommendations';
+import { indexPaper, removePaperFromIndex } from '../services/paperRag';
+
+// Default chat settings
+const DEFAULT_CHAT_SETTINGS: NotebookChatSettings = {
+  autoSelectPapers: true,
+  selectedPaperIds: [],
+  contextDepth: 'standard',
+};
 
 interface AppState {
   // Initialization
@@ -62,7 +76,7 @@ interface AppState {
   chatSessions: Record<string, ChatSession>;
   getChatSession: (paperId: string) => ChatSession | undefined;
   addMessageToSession: (paperId: string, message: ChatMessage) => Promise<void>;
-  updateLastMessage: (paperId: string, content: string) => void;
+  updateLastMessage: (paperId: string, content: string) => Promise<void>;
   loadChatSessions: () => Promise<void>;
 
   // Agent Activity
@@ -75,6 +89,29 @@ interface AppState {
 
   // Paper lookup helper
   getPaperById: (paperId: string) => Paper | undefined;
+
+  // Notebooks
+  notebooks: Notebook[];
+  notebookChatSessions: Record<string, NotebookChatSession>;
+  createNotebook: (title: string, description?: string) => Promise<Notebook>;
+  updateNotebook: (id: string, updates: Partial<Notebook>) => Promise<void>;
+  deleteNotebook: (id: string) => Promise<void>;
+  addPaperToNotebook: (notebookId: string, paper: Paper) => Promise<void>;
+  removePaperFromNotebook: (notebookId: string, paperId: string) => Promise<void>;
+  getNotebookPapers: (notebookId: string) => Paper[];
+  getNotebookById: (notebookId: string) => Notebook | undefined;
+  
+  // Multi-chat notebook functions
+  getNotebookChatSession: (notebookId: string) => NotebookChatSession | undefined;
+  getActiveChat: (notebookId: string) => NotebookChat | undefined;
+  createNotebookChat: (notebookId: string, title?: string) => Promise<NotebookChat>;
+  deleteNotebookChat: (notebookId: string, chatId: string) => Promise<void>;
+  switchNotebookChat: (notebookId: string, chatId: string) => Promise<void>;
+  renameNotebookChat: (notebookId: string, chatId: string, title: string) => Promise<void>;
+  updateChatSettings: (notebookId: string, chatId: string, settings: Partial<NotebookChatSettings>) => Promise<void>;
+  addMessageToNotebookChat: (notebookId: string, chatId: string, message: NotebookChatMessage) => Promise<void>;
+  updateLastNotebookMessage: (notebookId: string, chatId: string, content: string, papers?: SearchResultPaper[]) => Promise<void>;
+  loadNotebooks: () => Promise<void>;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -344,7 +381,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     await storage.saveChatSessions(newSessions);
   },
 
-  updateLastMessage: (paperId, content) => {
+  updateLastMessage: async (paperId, content) => {
     const { chatSessions } = get();
     const session = chatSessions[paperId];
     if (!session || session.messages.length === 0) return;
@@ -356,12 +393,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       isStreaming: false,
     };
 
-    set({
-      chatSessions: {
-        ...chatSessions,
-        [paperId]: { ...session, messages },
-      },
-    });
+    const newSessions = {
+      ...chatSessions,
+      [paperId]: { ...session, messages, updatedAt: new Date().toISOString() },
+    };
+
+    set({ chatSessions: newSessions });
+    await storage.saveChatSessions(newSessions);
   },
 
   // ==================== Agent Activity ====================
@@ -379,7 +417,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     notificationsEnabled: true,
     dailyDigestEnabled: false,
     defaultPaperSource: 'arxiv',
-    modelSlug: 'qwen3-0.6',
+    modelSlug: 'lfm2-1.2b',
   },
 
   updateSettings: (newSettings) => {
@@ -396,5 +434,316 @@ export const useAppStore = create<AppState>((set, get) => ({
       libraryPapers.find((p) => p.id === paperId) ||
       searchResults.find((p) => p.id === paperId)
     );
+  },
+
+  // ==================== Notebooks ====================
+  notebooks: [],
+  notebookChatSessions: {},
+
+  loadNotebooks: async () => {
+    try {
+      const notebooks = await storage.getNotebooks();
+      const sessions = await storage.getNotebookChatSessions();
+      set({ notebooks: notebooks || [], notebookChatSessions: sessions || {} });
+    } catch (error) {
+      console.error('Error loading notebooks:', error);
+    }
+  },
+
+  createNotebook: async (title, description) => {
+    const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#3b82f6'];
+    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+    
+    const notebook: Notebook = {
+      id: `notebook-${Date.now()}`,
+      title,
+      description,
+      color: randomColor,
+      paperIds: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newNotebooks = [...get().notebooks, notebook];
+    set({ notebooks: newNotebooks });
+    await storage.saveNotebooks(newNotebooks);
+    return notebook;
+  },
+
+  updateNotebook: async (id, updates) => {
+    const { notebooks } = get();
+    const newNotebooks = notebooks.map((n) =>
+      n.id === id ? { ...n, ...updates, updatedAt: new Date().toISOString() } : n
+    );
+    set({ notebooks: newNotebooks });
+    await storage.saveNotebooks(newNotebooks);
+  },
+
+  deleteNotebook: async (id) => {
+    const { notebooks, notebookChatSessions } = get();
+    const newNotebooks = notebooks.filter((n) => n.id !== id);
+    const newSessions = { ...notebookChatSessions };
+    delete newSessions[id];
+    
+    set({ notebooks: newNotebooks, notebookChatSessions: newSessions });
+    await storage.saveNotebooks(newNotebooks);
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  addPaperToNotebook: async (notebookId, paper) => {
+    const { notebooks, libraryPapers, addToLibrary } = get();
+    
+    // Also add to library if not already there
+    if (!libraryPapers.find((p) => p.id === paper.id)) {
+      await addToLibrary(paper);
+    }
+
+    // Index paper for RAG
+    await indexPaper(paper);
+
+    const newNotebooks = notebooks.map((n) => {
+      if (n.id === notebookId && !n.paperIds.includes(paper.id)) {
+        return {
+          ...n,
+          paperIds: [...n.paperIds, paper.id],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return n;
+    });
+    
+    set({ notebooks: newNotebooks });
+    await storage.saveNotebooks(newNotebooks);
+  },
+
+  removePaperFromNotebook: async (notebookId, paperId) => {
+    const { notebooks } = get();
+    const newNotebooks = notebooks.map((n) => {
+      if (n.id === notebookId) {
+        return {
+          ...n,
+          paperIds: n.paperIds.filter((id) => id !== paperId),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return n;
+    });
+    
+    set({ notebooks: newNotebooks });
+    await storage.saveNotebooks(newNotebooks);
+  },
+
+  getNotebookPapers: (notebookId) => {
+    const { notebooks, libraryPapers } = get();
+    const notebook = notebooks.find((n) => n.id === notebookId);
+    if (!notebook) return [];
+    
+    return notebook.paperIds
+      .map((id) => libraryPapers.find((p) => p.id === id))
+      .filter((p): p is Paper => p !== undefined);
+  },
+
+  getNotebookById: (notebookId) => {
+    return get().notebooks.find((n) => n.id === notebookId);
+  },
+
+  getNotebookChatSession: (notebookId) => {
+    return get().notebookChatSessions[notebookId];
+  },
+
+  getActiveChat: (notebookId) => {
+    const session = get().notebookChatSessions[notebookId];
+    if (!session || !session.activeChatId) return undefined;
+    return session.chats.find(c => c.id === session.activeChatId);
+  },
+
+  createNotebookChat: async (notebookId, title) => {
+    const { notebookChatSessions, notebooks } = get();
+    const notebook = notebooks.find(n => n.id === notebookId);
+    const existingSession = notebookChatSessions[notebookId];
+    
+    const chatNumber = existingSession ? existingSession.chats.length + 1 : 1;
+    const newChat: NotebookChat = {
+      id: `chat-${Date.now()}`,
+      notebookId,
+      title: title || `Chat ${chatNumber}`,
+      messages: [],
+      settings: { ...DEFAULT_CHAT_SETTINGS },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Add welcome message
+    const welcomeMessage: NotebookChatMessage = {
+      id: `welcome-${newChat.id}`,
+      chatId: newChat.id,
+      role: 'assistant',
+      content: `Hi! I'm your research assistant for **"${notebook?.title || 'this notebook'}"**. I can help you search arXiv for papers, find related work, analyze research, and answer questions. What would you like to explore?`,
+      timestamp: new Date().toISOString(),
+    };
+    newChat.messages.push(welcomeMessage);
+
+    const updatedSession: NotebookChatSession = existingSession
+      ? {
+          ...existingSession,
+          chats: [...existingSession.chats, newChat],
+          activeChatId: newChat.id,
+          updatedAt: new Date().toISOString(),
+        }
+      : {
+          id: `session-${notebookId}`,
+          notebookId,
+          chats: [newChat],
+          activeChatId: newChat.id,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+    
+    return newChat;
+  },
+
+  deleteNotebookChat: async (notebookId, chatId) => {
+    const { notebookChatSessions } = get();
+    const session = notebookChatSessions[notebookId];
+    if (!session) return;
+
+    const updatedChats = session.chats.filter(c => c.id !== chatId);
+    const newActiveChatId = session.activeChatId === chatId
+      ? (updatedChats.length > 0 ? updatedChats[updatedChats.length - 1].id : null)
+      : session.activeChatId;
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      chats: updatedChats,
+      activeChatId: newActiveChatId,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  switchNotebookChat: async (notebookId, chatId) => {
+    const { notebookChatSessions } = get();
+    const session = notebookChatSessions[notebookId];
+    if (!session) return;
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      activeChatId: chatId,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  renameNotebookChat: async (notebookId, chatId, title) => {
+    const { notebookChatSessions } = get();
+    const session = notebookChatSessions[notebookId];
+    if (!session) return;
+
+    const updatedChats = session.chats.map(c =>
+      c.id === chatId ? { ...c, title, updatedAt: new Date().toISOString() } : c
+    );
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      chats: updatedChats,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  updateChatSettings: async (notebookId, chatId, settings) => {
+    const { notebookChatSessions } = get();
+    const session = notebookChatSessions[notebookId];
+    if (!session) return;
+
+    const updatedChats = session.chats.map(c =>
+      c.id === chatId
+        ? { ...c, settings: { ...c.settings, ...settings }, updatedAt: new Date().toISOString() }
+        : c
+    );
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      chats: updatedChats,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  addMessageToNotebookChat: async (notebookId, chatId, message) => {
+    const { notebookChatSessions } = get();
+    let session = notebookChatSessions[notebookId];
+
+    // If no session or no active chat, create one
+    if (!session || session.chats.length === 0) {
+      await get().createNotebookChat(notebookId);
+      session = get().notebookChatSessions[notebookId];
+      chatId = session.activeChatId!;
+    }
+
+    const updatedChats = session.chats.map(c =>
+      c.id === chatId
+        ? { ...c, messages: [...c.messages, message], updatedAt: new Date().toISOString() }
+        : c
+    );
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      chats: updatedChats,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
+  },
+
+  updateLastNotebookMessage: async (notebookId, chatId, content, papers) => {
+    const { notebookChatSessions } = get();
+    const session = notebookChatSessions[notebookId];
+    if (!session) return;
+
+    const chat = session.chats.find(c => c.id === chatId);
+    if (!chat || chat.messages.length === 0) return;
+
+    const updatedMessages = [...chat.messages];
+    updatedMessages[updatedMessages.length - 1] = {
+      ...updatedMessages[updatedMessages.length - 1],
+      content,
+      papers,
+      isStreaming: false,
+    };
+
+    const updatedChats = session.chats.map(c =>
+      c.id === chatId
+        ? { ...c, messages: updatedMessages, updatedAt: new Date().toISOString() }
+        : c
+    );
+
+    const updatedSession: NotebookChatSession = {
+      ...session,
+      chats: updatedChats,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const newSessions = { ...notebookChatSessions, [notebookId]: updatedSession };
+    set({ notebookChatSessions: newSessions });
+    await storage.saveNotebookChatSessions(newSessions);
   },
 }));

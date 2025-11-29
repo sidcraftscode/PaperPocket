@@ -4,13 +4,12 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  useColorScheme,
   RefreshControl,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, CommonActions } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -27,8 +26,8 @@ import {
 } from '../components';
 
 export default function DashboardScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -84,8 +83,12 @@ export default function DashboardScreen() {
   };
 
   const handleLibrary = () => {
-    // Navigate to library tab - handled by bottom tab navigation
-    navigation.getParent()?.navigate('Library');
+    // Navigate to library tab
+    navigation.dispatch(
+      CommonActions.navigate({
+        name: 'Library',
+      })
+    );
   };
 
   return (
@@ -93,26 +96,9 @@ export default function DashboardScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top }, isDark && styles.headerDark]}>
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.logoButton} onPress={handleRefresh}>
-            <Ionicons
-              name="flask"
-              size={28}
-              color={isDark ? colors.textPrimaryDark : colors.textPrimaryLight}
-            />
-          </TouchableOpacity>
           <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
             PaperPocket
           </Text>
-          <TouchableOpacity 
-            style={styles.profileButton} 
-            onPress={() => navigation.getParent()?.navigate('Settings')}
-          >
-            <Ionicons
-              name="person-circle"
-              size={32}
-              color={isDark ? colors.textPrimaryDark : colors.textPrimaryLight}
-            />
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -286,31 +272,19 @@ const styles = StyleSheet.create({
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     height: 56,
   },
-  logoButton: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
   headerTitle: {
-    fontSize: typography.fontSize.lg,
+    fontSize: typography.fontSize.xl,
     fontWeight: '700',
     color: colors.textPrimaryLight,
     letterSpacing: -0.5,
   },
   headerTitleDark: {
     color: colors.textPrimaryDark,
-  },
-  profileButton: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'flex-end',
   },
   scrollView: {
     flex: 1,

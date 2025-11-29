@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  useColorScheme,
   TouchableOpacity,
   Alert,
 } from 'react-native';
@@ -20,8 +19,8 @@ import type { Paper } from '../types';
 type SortOption = 'recent' | 'title' | 'date';
 
 export default function LibraryScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
 
   const { libraryPapers = [], loadLibrary, removeFromLibrary } = useAppStore();

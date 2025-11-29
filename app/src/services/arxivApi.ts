@@ -16,11 +16,11 @@ interface SemanticScholarPaper {
  */
 async function getCitationCounts(arxivIds: string[]): Promise<Map<string, number>> {
   const citationMap = new Map<string, number>();
-  
+
   try {
     // Batch lookup - Semantic Scholar allows up to 500 papers per request
     const paperIds = arxivIds.map(id => `ARXIV:${id.replace('v', '').split('v')[0]}`);
-    
+
     const response = await fetch(`${SEMANTIC_SCHOLAR_API}/paper/batch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -29,7 +29,7 @@ async function getCitationCounts(arxivIds: string[]): Promise<Map<string, number
         fields: 'citationCount,influentialCitationCount'
       })
     });
-    
+
     if (response.ok) {
       const data = await response.json();
       let found = 0;
@@ -49,7 +49,7 @@ async function getCitationCounts(arxivIds: string[]): Promise<Map<string, number
   } catch (error) {
     console.log('[SemanticScholar] Citation lookup failed:', error);
   }
-  
+
   return citationMap;
 }
 
@@ -68,7 +68,7 @@ function calculateRelevanceScore(
   const queryNorm = originalQuery.toLowerCase().trim().replace(/\s+/g, ' ').replace(/[^a-z0-9\s]/g, '');
   const titleLower = paper.title.toLowerCase();
   const abstractLower = paper.abstract.toLowerCase();
-  
+
   // Debug: check for the famous paper
   if (paper.authors.some(a => a.toLowerCase().includes('vaswani'))) {
     console.log('[Score] Vaswani paper found!');
@@ -77,7 +77,7 @@ function calculateRelevanceScore(
     console.log('[Score]   QueryNorm:', queryNorm);
     console.log('[Score]   Match?:', titleNorm === queryNorm);
   }
-  
+
   // 1. EXACT title match (massive boost - this is THE paper they want)
   if (titleNorm === queryNorm) {
     console.log('[Score] EXACT MATCH:', paper.title, '-> +50000');
@@ -93,14 +93,14 @@ function calculateRelevanceScore(
     // Don't boost as much - these are derivative papers
     score += 2000;
   }
-  
+
   // 4. All query words in title (any order)
   const titleWordMatches = queryWords.filter(w => titleLower.includes(w)).length;
   if (titleWordMatches === queryWords.length) {
     score += 500;
   }
   score += (titleWordMatches / queryWords.length) * 200;
-  
+
   // 5. Citation count (significant for famous papers)
   // 90k citations = ~124 pts, 1k = ~75 pts, 100 = ~50 pts
   if (citationCount > 0) {
@@ -111,11 +111,11 @@ function calculateRelevanceScore(
       score += 200;
     }
   }
-  
+
   // 6. Abstract relevance (small factor)
   const abstractWordMatches = queryWords.filter(w => abstractLower.includes(w)).length;
   score += (abstractWordMatches / queryWords.length) * 30;
-  
+
   return score;
 }
 
@@ -143,7 +143,7 @@ function parseEntry(entry: ArxivEntry): Paper {
 
   const authors = Array.isArray(entry.author)
     ? entry.author.map((a) => a.name)
-    : [entry.author.name];
+    : entry.author ? [entry.author.name] : ['Unknown'];
 
   const primaryCategory = entry['arxiv:primary_category']?.['@_term'] || '';
 
@@ -158,17 +158,21 @@ function parseEntry(entry: ArxivEntry): Paper {
       ? entry.link
       : [entry.link]
     : [];
-  const pdfLink = links.find((l) => l['@_type'] === 'application/pdf')?.['@_href'] || 
-                  'https://arxiv.org/pdf/' + arxivId + '.pdf';
+  const pdfLink = links.find((l) => l['@_type'] === 'application/pdf')?.['@_href'] ||
+    'https://arxiv.org/pdf/' + arxivId + '.pdf';
+
+  // Safely get published date - fall back to current date if missing
+  const publishedDate = entry.published || new Date().toISOString();
+  const updatedDate = entry.updated || publishedDate;
 
   return {
     id: arxivId,
     arxivId: arxivId,
-    title: entry.title.replace(/\s+/g, ' ').trim(),
-    abstract: entry.summary.replace(/\s+/g, ' ').trim(),
+    title: (entry.title || 'Untitled').replace(/\s+/g, ' ').trim(),
+    abstract: (entry.summary || '').replace(/\s+/g, ' ').trim(),
     authors,
-    publishedDate: entry.published,
-    updatedDate: entry.updated,
+    publishedDate,
+    updatedDate,
     categories: primaryCategory ? [primaryCategory, ...categories.filter(c => c !== primaryCategory)] : categories,
     pdfUrl: pdfLink,
     arxivUrl: 'https://arxiv.org/abs/' + arxivId,
@@ -182,19 +186,19 @@ export async function searchPapers(
 ): Promise<Paper[]> {
   try {
     const trimmedQuery = query.trim().toLowerCase();
-    
+
     // Minimal stopwords - only filter truly useless words
     // Keep words like "need", "all", "you" as they can be important in titles
     const stopWords = ['the', 'a', 'an', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from', 'as'];
-    
+
     const words = trimmedQuery
       .split(/\s+/)
       .filter(w => w.length > 1 && !stopWords.includes(w));
-    
+
     // Also try exact phrase search for the full query
     const exactPhraseQuery = `ti:"${trimmedQuery.replace(/\s+/g, ' ')}"`;
     console.log('[arXiv] Exact phrase query:', exactPhraseQuery);
-    
+
     if (words.length === 0) {
       // Fallback if all words were filtered
       const encoded = encodeURIComponent(trimmedQuery.replace(/\s+/g, ' '));
@@ -207,18 +211,18 @@ export async function searchPapers(
       const entries = Array.isArray(result.feed.entry) ? result.feed.entry : [result.feed.entry];
       return entries.map(parseEntry);
     }
-    
+
     // Build multiple queries to maximize recall:
     // 1. Exact phrase in title (highest priority for specific paper lookup)
     // 2. All words in title
     // 3. All words in title OR abstract
-    
+
     const titleAllQuery = words.map(w => `ti:${w}`).join('+AND+');
     const anyFieldQuery = words.map(w => `(ti:${w}+OR+abs:${w})`).join('+AND+');
-    
+
     // Combine: exact phrase OR all-words-title OR all-words-anywhere
     const termQueries = `(${exactPhraseQuery})+OR+(${titleAllQuery})+OR+(${anyFieldQuery})`;
-    
+
     // Fetch more results than needed so we can re-rank
     const fetchCount = Math.min(maxResults * 4, 150);
     const url = ARXIV_API_BASE + '?search_query=' + termQueries + '&start=' + start + '&max_results=' + fetchCount + '&sortBy=relevance&sortOrder=descending';
@@ -239,33 +243,33 @@ export async function searchPapers(
 
     let papers = entries.map(parseEntry);
     console.log('[arXiv] Found', papers.length, 'papers, fetching citations...');
-    
+
     // Get citation counts from Semantic Scholar for better ranking
     const arxivIds = papers.map((p: Paper) => p.id);
     const citations = await getCitationCounts(arxivIds);
     console.log('[arXiv] Got citations for', citations.size, 'papers');
-    
+
     // Calculate relevance scores and sort
     const scoredPapers = papers.map((paper: Paper) => ({
       paper,
       score: calculateRelevanceScore(paper, words, citations.get(paper.id) || 0, trimmedQuery),
       citations: citations.get(paper.id) || 0
     }));
-    
+
     scoredPapers.sort((a: { score: number }, b: { score: number }) => b.score - a.score);
-    
+
     // Log top 3 for debugging
     console.log('[arXiv] Top 3 ranked:');
     scoredPapers.slice(0, 3).forEach((sp: { paper: Paper; score: number; citations: number }, i: number) => {
       console.log(`  ${i + 1}. [score:${sp.score.toFixed(0)}, cites:${sp.citations}] ${sp.paper.title.substring(0, 50)}...`);
     });
-    
+
     // Return ranked papers directly - our scoring is better than TF-IDF for search
     const rankedPapers = scoredPapers.slice(0, maxResults).map((sp: { paper: Paper }) => sp.paper);
-    
+
     // Add to TF-IDF index for future similarity searches (but don't re-rank)
     getSearchIndex().addPapers(rankedPapers);
-    
+
     console.log('[Search] Top result:', rankedPapers[0]?.title.substring(0, 60));
     return rankedPapers;
   } catch (error) {
@@ -287,7 +291,7 @@ export async function getRecentPapers(
     const xmlText = await response.text();
     console.log('[arXiv] Response length:', xmlText.length);
     console.log('[arXiv] Response preview:', xmlText.substring(0, 500));
-    
+
     const result = parser.parse(xmlText);
     console.log('[arXiv] Parsed keys:', Object.keys(result));
     console.log('[arXiv] Parsed feed:', result.feed ? 'exists' : 'missing');
@@ -306,10 +310,10 @@ export async function getRecentPapers(
 
     const papers = entries.map(parseEntry);
     console.log('[arXiv] Found', papers.length, 'papers');
-    
+
     // Add to TF-IDF index for better search
     getSearchIndex().addPapers(papers);
-    
+
     return papers;
   } catch (error) {
     console.error('Error fetching recent papers:', error);
@@ -347,7 +351,7 @@ export async function getPapersForInterests(
   try {
     // Build query parts from interests
     const queryParts: string[] = [];
-    
+
     for (const interest of interests) {
       if (interest.type === 'category') {
         queryParts.push('cat:' + interest.name);
@@ -358,12 +362,12 @@ export async function getPapersForInterests(
         queryParts.push('all:' + interest.name.replace(/\s+/g, '+'));
       }
     }
-    
+
     if (queryParts.length === 0) {
       // Default to AI/ML if no interests
       queryParts.push('cat:cs.AI', 'cat:cs.LG');
     }
-    
+
     const query = queryParts.join('+OR+');
     const url = ARXIV_API_BASE + '?search_query=' + query + '&start=0&max_results=' + maxResults + '&sortBy=submittedDate&sortOrder=descending';
 

@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  useColorScheme,
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
@@ -25,8 +24,8 @@ const RECENT_SEARCHES = [
 ];
 
 export default function SearchScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  // Force light mode
+  const isDark = false;
   const insets = useSafeAreaInsets();
 
   const {
